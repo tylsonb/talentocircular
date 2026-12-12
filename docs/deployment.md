@@ -50,10 +50,12 @@ blanca y un ADR.
   `amplify.amazonaws.com` + `amplify.us-east-2.amazonaws.com`, policies
   `AdministratorAccess-Amplify` + `AmplifyBackendDeployFullAccess`) adjunto a la
   app como `iamServiceRoleArn` — requerido para el deploy del backend Gen 2.
-- `npx ampx pipeline-deploy` corre con **Node 20** (`nvm use 20` en `amplify.yml`):
-  en Node ≥22.18 el type-stripping nativo rompe la resolución de módulos del
-  CDK assembly (`Cannot find module './auth/resource'`). El frontend sigue en
-  Node 22. Localmente se puede desarrollar con Node 22+ sin problema.
+- `npx ampx pipeline-deploy` y `npx ampx sandbox` requieren **Node 20**:
+  en Node ≥22.18 (y 24) el type-stripping nativo rompe la resolución de
+  módulos del CDK assembly (`Cannot find module './auth/resource'`).
+  En el build de Amplify se fija con `nvm use 20` (`amplify.yml`, solo fase
+  backend; el frontend corre en Node 22). Para sandbox local, instala Node 20
+  o corre ampx con un Node 20 en el PATH; `next dev` funciona en cualquiera.
 - `cdk bootstrap aws://416338380795/us-east-2` ya se ejecutó una vez
   (stack `CDKToolkit`); no hace falta repetirlo.
 - `.amplify/` está ignorado en git y eslint (artefactos generados por
