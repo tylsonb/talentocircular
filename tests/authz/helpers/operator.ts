@@ -103,10 +103,31 @@ export function adminDeleteUser(username: string): void {
 // Los nombres de tabla de Amplify Gen 2 son "<Model>-<hash>-<stack>-NONE".
 export function findTableName(model: string): string {
   const res = awsJson<{ TableNames: string[] }>(['dynamodb', 'list-tables']);
-  const match = (res.TableNames ?? []).filter((t) => t.startsWith(`${model}-`));
-  if (match.length !== 1)
-    throw new Error(`Tabla ${model}-*: ${match.length} coincidencias`);
-  return match[0];
+  const candidates = (res.TableNames ?? []).filter((t) =>
+    t.startsWith(`${model}-`),
+  );
+  // Puede coexistir un deploy de branch: elegir la tabla etiquetada sandbox.
+  const sandbox = candidates.filter((t) => {
+    const arn = awsJson<{ Table: { TableArn: string } }>([
+      'dynamodb',
+      'describe-table',
+      '--table-name',
+      t,
+    ]).Table.TableArn;
+    const tags = awsJson<{ Tags: { Key: string; Value: string }[] }>([
+      'dynamodb',
+      'list-tags-of-resource',
+      '--resource-arn',
+      arn,
+    ]).Tags;
+    return tags.some(
+      (tag) =>
+        tag.Key === 'amplify:deployment-type' && tag.Value === 'sandbox',
+    );
+  });
+  if (sandbox.length !== 1)
+    throw new Error(`Tabla ${model}-* sandbox: ${sandbox.length} coincidencias`);
+  return sandbox[0];
 }
 
 export function putItem(table: string, item: Record<string, unknown>): void {
@@ -140,8 +161,10 @@ export function findFunctionRoleArn(fragment: string): string {
     '--max-items',
     '200',
   ]);
-  const match = (res.Functions ?? []).filter((f) =>
-    f.FunctionName.includes(fragment),
+  const match = (res.Functions ?? []).filter(
+    (f) =>
+      f.FunctionName.includes(fragment) &&
+      f.FunctionName.includes('talentocircular'),
   );
   if (match.length !== 1)
     throw new Error(`Lambda *${fragment}*: ${match.length} coincidencias`);

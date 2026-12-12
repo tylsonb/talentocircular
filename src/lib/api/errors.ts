@@ -2,7 +2,7 @@
 // errorType 'Lambda:Unhandled'; el código AppError viaja como prefijo
 // 'CODE: …' en error.message. Este helper lo extrae de cualquiera de las dos
 // fuentes.
-const CODE_PREFIX = /^([A-Z][A-Z_]+):/;
+const CODE_PREFIX = /^([A-Z][A-Z_]+)(?::|$)/;
 
 export type GraphqlErrorLike = {
   errorType?: string | null;

@@ -300,16 +300,17 @@ describe('authz: usuario A', () => {
     expect(denied(other)).toBe(true);
   });
 
-  it('createMyProfile → errorType NOT_IMPLEMENTED (AppError→errorType)', async () => {
+  it('createMyProfile duplicado → CONFLICT (AppError→código en message)', async () => {
     const a = await clientAs(emailA);
     const res = await a.mutations.createMyProfile({
-      displayName: 'x',
-      firstName: 'x',
-      lastName: 'y',
+      displayName: 'Usuario A',
+      firstName: 'A',
+      lastName: 'Test',
     });
+    // A ya tiene perfil sembrado: attribute_not_exists → CONFLICT.
     // AppSync enmascara errorType como Lambda:Unhandled; el código viaja en
     // el prefijo del message — misma lógica que usa el frontend.
-    expect(appErrorCode(res)).toBe('NOT_IMPLEMENTED');
+    expect(appErrorCode(res)).toBe('CONFLICT');
   });
 });
 
@@ -365,10 +366,16 @@ describe('authz: esquema generado (introspección)', () => {
     const { queryFields, mutationFields, subscriptionFields } =
       await introspect();
 
-    // Solo las dos mutaciones personalizadas; ninguna CRUD de modelo.
+    // Solo las mutaciones personalizadas del catálogo; ninguna CRUD de modelo.
     expect(mutationFields.sort()).toEqual([
+      'closeNeed',
+      'closeOffer',
       'createMyProfile',
+      'createNeed',
+      'createOffer',
       'updateMyProfile',
+      'updateNeed',
+      'updateOffer',
     ]);
 
     for (const tech of [

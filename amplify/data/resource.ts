@@ -94,6 +94,52 @@ const schema = a.schema({
     at: a.datetime().required(),
     stage: a.string(),
   }),
+  // Proyección pública de publicaciones (sin PII del dueño; solo displayName).
+  PublicOffer: a.customType({
+    id: a.id().required(),
+    title: a.string(),
+    description: a.string(),
+    modality: a.ref('Modality'),
+    city: a.string(),
+    commune: a.string(),
+    estimatedHours: a.float(),
+    availability: a.string(),
+    requirements: a.string(),
+    status: a.ref('PublicationStatus'),
+    createdAt: a.datetime(),
+    categoryId: a.id(),
+    categoryName: a.string(),
+    skillId: a.id(),
+    skillName: a.string(),
+    ownerId: a.id(),
+    ownerDisplayName: a.string(),
+  }),
+  PagedOffers: a.customType({
+    items: a.ref('PublicOffer').array(),
+    nextToken: a.string(),
+  }),
+  PublicNeed: a.customType({
+    id: a.id().required(),
+    title: a.string(),
+    description: a.string(),
+    modality: a.ref('Modality'),
+    city: a.string(),
+    commune: a.string(),
+    expectedHours: a.float(),
+    deadline: a.date(),
+    status: a.ref('PublicationStatus'),
+    createdAt: a.datetime(),
+    categoryId: a.id(),
+    categoryName: a.string(),
+    skillId: a.id(),
+    skillName: a.string(),
+    ownerId: a.id(),
+    ownerDisplayName: a.string(),
+  }),
+  PagedNeeds: a.customType({
+    items: a.ref('PublicNeed').array(),
+    nextToken: a.string(),
+  }),
 
   // ---- Operaciones personalizadas (TC-004.4/004.6) ----
   // AppSync reporta los errores de Lambda como errorType 'Lambda:Unhandled';
@@ -148,6 +194,123 @@ const schema = a.schema({
     .query()
     .arguments({ limit: a.integer(), nextToken: a.string() })
     .returns(a.ref('PagedPublicProfiles'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+
+  // ---- Marketplace: ofertas y necesidades (TC-0xx, catálogo) ----
+  createOffer: a
+    .mutation()
+    .arguments({
+      skillId: a.id().required(),
+      title: a.string().required(),
+      description: a.string().required(),
+      modality: a.ref('Modality').required(),
+      city: a.string(),
+      commune: a.string(),
+      estimatedHours: a.float().required(),
+      availability: a.string(),
+      requirements: a.string(),
+    })
+    .returns(a.ref('Offers'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  updateOffer: a
+    .mutation()
+    .arguments({
+      id: a.id().required(),
+      skillId: a.id(),
+      title: a.string(),
+      description: a.string(),
+      modality: a.ref('Modality'),
+      city: a.string(),
+      commune: a.string(),
+      estimatedHours: a.float(),
+      availability: a.string(),
+      requirements: a.string(),
+    })
+    .returns(a.ref('Offers'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  closeOffer: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('Offers'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  getOffer: a
+    .query()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('PublicOffer'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  listPublicOffers: a
+    .query()
+    .arguments({
+      categoryId: a.id(),
+      city: a.string(),
+      modality: a.ref('Modality'),
+      keyword: a.string(),
+      limit: a.integer(),
+      nextToken: a.string(),
+    })
+    .returns(a.ref('PagedOffers'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+
+  createNeed: a
+    .mutation()
+    .arguments({
+      skillId: a.id().required(),
+      title: a.string().required(),
+      description: a.string().required(),
+      modality: a.ref('Modality').required(),
+      city: a.string(),
+      commune: a.string(),
+      expectedHours: a.float().required(),
+      deadline: a.string().required(),
+    })
+    .returns(a.ref('Needs'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  updateNeed: a
+    .mutation()
+    .arguments({
+      id: a.id().required(),
+      skillId: a.id(),
+      title: a.string(),
+      description: a.string(),
+      modality: a.ref('Modality'),
+      city: a.string(),
+      commune: a.string(),
+      expectedHours: a.float(),
+      deadline: a.string(),
+    })
+    .returns(a.ref('Needs'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  closeNeed: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('Needs'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  getNeed: a
+    .query()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('PublicNeed'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  listPublicNeeds: a
+    .query()
+    .arguments({
+      categoryId: a.id(),
+      city: a.string(),
+      modality: a.ref('Modality'),
+      keyword: a.string(),
+      limit: a.integer(),
+      nextToken: a.string(),
+    })
+    .returns(a.ref('PagedNeeds'))
     .authorization((allow) => [allow.guest(), allow.authenticated()])
     .handler(a.handler.function(catalog)),
 

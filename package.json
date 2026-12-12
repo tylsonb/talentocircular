@@ -18,7 +18,8 @@
     "check:pins": "node scripts/check-pins.mjs",
     "check:env": "node scripts/check-public-env.mjs",
     "amplify:sandbox": "ampx sandbox",
-    "test:authz": "vitest run --config vitest.authz.config.ts"
+    "test:authz": "vitest run --config vitest.authz.config.ts",
+    "seed:catalog": "node --experimental-strip-types scripts/seed-catalog.ts"
   },
   "dependencies": {
     "@aws-amplify/adapter-nextjs": "1.8.1",
