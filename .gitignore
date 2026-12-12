@@ -46,3 +46,7 @@ amplify_outputs*
 amplifyconfiguration*
 cdk.out/
 node_modules.bundled*
+
+# Material del pitch (local, no se versiona)
+docs/pitch/
+e2e/screenshots/

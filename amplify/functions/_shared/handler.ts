@@ -8,6 +8,7 @@ export type AuthLevel = 'guest' | 'user' | 'admin';
 export interface OpContext<Input> {
   sub: string | undefined;
   groups: string[];
+  email: string | undefined;
   input: Input;
   log: Logger;
 }
@@ -50,6 +51,9 @@ export const route =
       : typeof groupsClaim === 'string'
         ? groupsClaim.split(/[\s,]+/).filter(Boolean)
         : [];
+    const claims = identity?.claims as Record<string, unknown> | undefined;
+    const emailClaim = identity?.email ?? claims?.email;
+    const email = typeof emailClaim === 'string' ? emailClaim : undefined;
 
     const op = table[fieldName] as Op<unknown, unknown> | undefined;
     if (!op) throw new AppError('NOT_FOUND');
@@ -67,7 +71,7 @@ export const route =
       throw new AppError('VALIDATION_ERROR', input.error.flatten());
     }
 
-    const result = await op.run({ sub, groups, input: input.data, log });
+    const result = await op.run({ sub, groups, email, input: input.data, log });
     log.info('ok');
     return result;
   };
