@@ -3,6 +3,7 @@ import { catalog } from '../functions/catalog/resource';
 import { matching } from '../functions/matching/resource';
 import { proposals } from '../functions/proposals/resource';
 import { agreements } from '../functions/agreements/resource';
+import { moderation } from '../functions/moderation/resource';
 
 // Modelos según docs/data-model.md (APROBADO, PR #9): §4 campos, §5 índices,
 // §7 reglas de lectura (mutaciones y suscripciones deshabilitadas, ADR-004).
@@ -209,6 +210,88 @@ const schema = a.schema({
     requestedNeedTitle: a.string(),
     confirmations: a.ref('ConfirmationView').array(),
     updatedAt: a.datetime(),
+  }),
+
+  // ---- Panel de administración (solo ADMIN, sin PII) ----
+  TopCategory: a.customType({
+    categoryId: a.id(),
+    name: a.string(),
+    count: a.integer(),
+  }),
+  AdminMetrics: a.customType({
+    totalUsers: a.integer(),
+    profilesCompleted: a.integer(),
+    activeOffers: a.integer(),
+    activeNeeds: a.integer(),
+    totalProposals: a.integer(),
+    acceptedProposals: a.integer(),
+    completedAgreements: a.integer(),
+    inProgressAgreements: a.integer(),
+    hoursExchanged: a.float(),
+    topCategories: a.ref('TopCategory').array(),
+    generatedAt: a.datetime(),
+  }),
+  AdminUserView: a.customType({
+    id: a.id(),
+    displayName: a.string(),
+    city: a.string(),
+    status: a.ref('UserStatus'),
+    profileCompleted: a.boolean(),
+    completedExchanges: a.integer(),
+    createdAt: a.datetime(),
+  }),
+  PagedAdminUsers: a.customType({
+    items: a.ref('AdminUserView').array(),
+    nextToken: a.string(),
+  }),
+  AdminPublicationView: a.customType({
+    id: a.id(),
+    kind: a.string(),
+    title: a.string(),
+    categoryName: a.string(),
+    ownerDisplayName: a.string(),
+    status: a.ref('PublicationStatus'),
+    createdAt: a.datetime(),
+  }),
+  PagedAdminPublications: a.customType({
+    items: a.ref('AdminPublicationView').array(),
+    nextToken: a.string(),
+  }),
+  AdminAgreementView: a.customType({
+    id: a.id(),
+    participantADisplayName: a.string(),
+    participantBDisplayName: a.string(),
+    status: a.ref('AgreementStatus'),
+    offeredTitle: a.string(),
+    requestedTitle: a.string(),
+    acceptedAt: a.datetime(),
+    startedAt: a.datetime(),
+    completedAt: a.datetime(),
+  }),
+  PagedAdminAgreements: a.customType({
+    items: a.ref('AdminAgreementView').array(),
+    nextToken: a.string(),
+  }),
+
+  // ---- Asistente IA (Bedrock vía AI Kit) ----
+  DraftPublication: a.customType({
+    title: a.string(),
+    description: a.string(),
+    skillId: a.string(),
+    skillName: a.string(),
+    modality: a.string(),
+    hours: a.float(),
+    availability: a.string(),
+    deadlineDays: a.integer(),
+  }),
+  DraftProposal: a.customType({
+    message: a.string(),
+    offeredTitle: a.string(),
+    offeredHours: a.float(),
+    requestedTitle: a.string(),
+    requestedHours: a.float(),
+    conditions: a.string(),
+    dueInDays: a.integer(),
   }),
 
   // ---- Operaciones personalizadas (TC-004.4/004.6) ----
@@ -453,6 +536,95 @@ const schema = a.schema({
     .returns(a.ref('AgreementView'))
     .authorization((allow) => [allow.authenticated()])
     .handler(a.handler.function(agreements)),
+
+  // ---- Panel de administración (moderation; el handler también exige ADMIN) ----
+  getAdminMetrics: a
+    .query()
+    .returns(a.ref('AdminMetrics'))
+    .authorization((allow) => [allow.group('ADMIN')])
+    .handler(a.handler.function(moderation)),
+  listUsersForAdmin: a
+    .query()
+    .arguments({
+      status: a.ref('UserStatus'),
+      limit: a.integer(),
+      nextToken: a.string(),
+    })
+    .returns(a.ref('PagedAdminUsers'))
+    .authorization((allow) => [allow.group('ADMIN')])
+    .handler(a.handler.function(moderation)),
+  listPublicationsForAdmin: a
+    .query()
+    .arguments({
+      kind: a.string().required(),
+      status: a.ref('PublicationStatus'),
+      limit: a.integer(),
+      nextToken: a.string(),
+    })
+    .returns(a.ref('PagedAdminPublications'))
+    .authorization((allow) => [allow.group('ADMIN')])
+    .handler(a.handler.function(moderation)),
+  listAgreementsForAdmin: a
+    .query()
+    .arguments({
+      status: a.ref('AgreementStatus'),
+      limit: a.integer(),
+      nextToken: a.string(),
+    })
+    .returns(a.ref('PagedAdminAgreements'))
+    .authorization((allow) => [allow.group('ADMIN')])
+    .handler(a.handler.function(moderation)),
+
+  // ---- Asistente IA (Bedrock, AI Kit). Nunca enviar PII en los argumentos. ----
+  draftPublication: a
+    .generation({
+      aiModel: a.ai.model('Claude Haiku 4.5'),
+      systemPrompt: `Eres el asistente de redacción de TalentoCircular, una plataforma chilena de intercambio de talentos y servicios sin dinero de por medio.
+El usuario describe en texto informal lo que quiere publicar y recibes el catálogo real de categorías y habilidades (JSON en 'categories').
+Reglas:
+- 'kind' OFFER = ofrezco un servicio; NEED = necesito un servicio.
+- title: 5 a 120 caracteres, claro, honesto y profesional, en español de Chile.
+- description: 20 a 600 caracteres, concreta; no inventes credenciales, años de experiencia ni certificaciones.
+- skillId: elige SOLO un id de la lista entregada (el más cercano si ninguno calza exacto).
+- skillName: el nombre EXACTO de la habilidad elegida, tal como aparece en la lista.
+- modality: 'ONLINE', 'IN_PERSON' u 'HYBRID'.
+- hours: número positivo razonable (horas estimadas/esperadas).
+- availability: texto breve de disponibilidad (para ofertas); vacío si no aplica.
+- deadlineDays: entero positivo en días desde hoy (solo para necesidades); 0 si no aplica.
+- Nunca incluyas precios ni menciones a dinero, ni datos de contacto (teléfonos, correos, redes, direcciones).
+- Si el texto no se relaciona con un servicio o talento intercambiable, o es inapropiado, responde title vacío.`,
+      inferenceConfiguration: { maxTokens: 800, temperature: 0.4 },
+    })
+    .arguments({
+      kind: a.string().required(),
+      text: a.string().required(),
+      categories: a.string().required(),
+    })
+    .returns(a.ref('DraftPublication'))
+    .authorization((allow) => allow.authenticated()),
+
+  draftProposal: a
+    .generation({
+      aiModel: a.ai.model('Claude Haiku 4.5'),
+      systemPrompt: `Eres el asistente de propuestas de TalentoCircular, una plataforma chilena de intercambio de talentos sin dinero.
+Redacta el borrador de una propuesta de intercambio entre dos personas.
+Reglas:
+- message: 1 a 3 frases cordiales en español de Chile; usa 'counterpartFirstName' si viene.
+- offeredTitle/offeredHours: lo que el remitente ofrece (a partir de 'myPublication').
+- requestedTitle/requestedHours: lo que pide (a partir de 'theirPublication'); mantén horas equilibradas entre ambas partes.
+- conditions: condiciones simples y razonables (puede quedar vacío).
+- dueInDays: entero de días razonable para concretar (0 si no aplica).
+- Nunca incluyas precios ni dinero, ni datos de contacto.
+- Sé honesto: no prometas credenciales ni resultados que no estén en las publicaciones.`,
+      inferenceConfiguration: { maxTokens: 800, temperature: 0.4 },
+    })
+    .arguments({
+      myPublication: a.string().required(),
+      theirPublication: a.string().required(),
+      counterpartFirstName: a.string(),
+    })
+    .returns(a.ref('DraftProposal'))
+    .authorization((allow) => allow.authenticated()),
 
   // ---- 4.1 Users ----
   Users: a

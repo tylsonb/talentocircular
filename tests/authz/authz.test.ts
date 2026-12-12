@@ -315,6 +315,18 @@ describe('authz: usuario A', () => {
 });
 
 describe('authz: ADMIN', () => {
+  it('getAdminMetrics: USER denegado; ADMIN recibe datos', async () => {
+    const a = await clientAs(emailA);
+    const deniedRes = await a.queries.getAdminMetrics();
+    expect(denied(deniedRes)).toBe(true);
+
+    const admin = await clientAs(emailAdmin);
+    const okRes = await admin.queries.getAdminMetrics();
+    expect(okRes.errors?.length ?? 0).toBe(0);
+    expect(okRes.data?.totalUsers).toBeGreaterThanOrEqual(3);
+    expect(okRes.data?.activeOffers).toBeGreaterThanOrEqual(2);
+  });
+
   it('lee las Offers de A y de B', async () => {
     const admin = await clientAs(emailAdmin);
     expect((await admin.models.Offers.get({ id: offerAId })).data?.id).toBe(

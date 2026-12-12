@@ -109,3 +109,25 @@ descartable y PITR encarece/atrdiza el ciclo de desarrollo.
 - Identidad en Lambda: solo `event.identity` (claim `sub`, `cognito:groups`),
   nunca argumentos del cliente. `route()` en `_shared/handler.ts` aplica
   `assertActiveUser` (Users.status) a ops con `requireProfile`.
+
+## 6. IA generativa (Bedrock, AI Kit)
+
+- `draftPublication` / `draftProposal`: rutas `a.generation()` con Claude Haiku
+  4.5 (perfil global), `allow.authenticated()` (sin owner).
+- Minimización de datos: el cliente envía solo campos públicos (título,
+  descripción, horas, modalidad, nombre de pila opcional). Nunca email,
+  teléfono, apellidos ni cognitoSub en los argumentos.
+- Los prompts del sistema prohíben al modelo generar precios/dinero y datos
+  de contacto. No se registran prompts ni respuestas de IA en los logs.
+- El `skillId` devuelto se valida contra el catálogo real en el cliente; si no
+  existe, se ignora. La validación del servidor (Zod + Lambda) no cambia.
+
+## 7. Panel de administración
+
+- `getAdminMetrics`, `listUsersForAdmin`, `listPublicationsForAdmin`,
+  `listAgreementsForAdmin`: doble control — `allow.group('ADMIN')` en AppSync
+  y `auth: 'admin'` en `route()` (grupo ADMIN desde el token).
+- Las vistas admin no exponen email, teléfono ni nombres/apellidos.
+- Conteos de propuestas vía Scan `COUNT` (MVP, data-model §7.3): solo admin,
+  fuera del camino del usuario.
+- Retención de logs CloudWatch: 14 días en todas las Lambdas.

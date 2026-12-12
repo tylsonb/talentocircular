@@ -1,6 +1,8 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { IFunction } from 'aws-cdk-lib/aws-lambda';
+import { CfnFunction } from 'aws-cdk-lib/aws-lambda';
+import { LogRetention, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import { auth } from './auth/resource';
 import { data } from './data/resource';
@@ -241,6 +243,7 @@ wire(
     'CATEGORIES_TABLE',
     'SKILLS_TABLE',
     'AGREEMENTS_TABLE',
+    'PROPOSALS_TABLE',
     'ADMIN_AUDIT_LOG_TABLE',
     'METRIC_SNAPSHOT_TABLE',
   ],
@@ -252,10 +255,27 @@ wire(
     { model: 'Categories', access: 'write', indexes: [INDEX_BY_SCOPE] },
     { model: 'Skills', access: 'write', indexes: [INDEX_BY_CATEGORY] },
     { model: 'ExchangeAgreements', access: 'read', indexes: [INDEX_BY_STATUS] },
+    { model: 'ExchangeProposals', access: 'read' },
     { model: 'AdminAuditLog', access: 'write', indexes: [INDEX_BY_ADMIN, INDEX_BY_TARGET] },
     { model: 'MetricSnapshot', access: 'write' },
   ],
   { USER_POOL_ID: userPool.userPoolId },
+);
+
+// Métricas admin (§7.3): Scan solo en las tablas que el panel recorre en modo
+// MVP (admin-only, fuera del camino de usuarios).
+(fns.moderation.resources.lambda as IFunction).addToRolePolicy(
+  new PolicyStatement({
+    actions: ['dynamodb:Scan'],
+    resources: [
+      tables.Users.tableArn,
+      tables.Offers.tableArn,
+      tables.Needs.tableArn,
+      tables.ExchangeProposals.tableArn,
+      tables.ExchangeAgreements.tableArn,
+      tables.Categories.tableArn,
+    ],
+  }),
 );
 
 (fns.moderation.resources.lambda as IFunction).addToRolePolicy(
@@ -268,6 +288,27 @@ wire(
     resources: [userPool.userPoolArn],
   }),
 );
+
+// ---- Retención de logs: 14 días para todas las Lambdas (piloto/demo) ----
+const allLambdas: IFunction[] = [
+  ...Object.values(fns).map((f) => f.resources.lambda as IFunction),
+];
+for (const fn of allLambdas) {
+  new LogRetention(fn.stack, `LogRetention${fn.node.id}`, {
+    logGroupName: `/aws/lambda/${fn.functionName}`,
+    retention: RetentionDays.TWO_WEEKS,
+  });
+}
+// Triggers de Cognito (post-confirmation): su Lambda vive en el stack auth.
+const authStack = backend.auth.stack;
+for (const c of authStack.node.findAll()) {
+  if (c instanceof CfnFunction) {
+    new LogRetention(authStack, `LogRetention-${c.node.id}`, {
+      logGroupName: `/aws/lambda/${c.ref}`,
+      retention: RetentionDays.TWO_WEEKS,
+    });
+  }
+}
 
 // ---- DM-02: PITR en staging/producción (backend-type 'branch'), no en sandbox ----
 const backendType = backend.stack.node.tryGetContext('amplify-backend-type');

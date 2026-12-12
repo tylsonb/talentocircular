@@ -21,7 +21,12 @@ const memberLinks = [
 
 export async function SiteHeader() {
   const session = await getServerSession();
-  const links = session ? memberLinks : publicLinks;
+  const links = [
+    ...(session ? memberLinks : publicLinks),
+    ...(session?.groups.includes('ADMIN')
+      ? [{ href: '/admin', label: 'Admin' }]
+      : []),
+  ];
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
