@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, Sparkles } from 'lucide-react';
 import { client } from '@/lib/amplify/client';
 import { appErrorCode } from '@/lib/api/errors';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,8 @@ export function ProposalForm({
 }) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -101,6 +103,45 @@ export function ProposalForm({
     }
     router.replace('/propuestas');
     router.refresh();
+  }
+
+  async function suggestWithAi() {
+    setAiError(null);
+    setAiBusy(true);
+    try {
+      const v = watch();
+      const mine = myOffers.find((o) => o.id === v.myOfferId);
+      // Solo campos públicos: nunca email/teléfono/apellidos.
+      const res = await client.generations.draftProposal({
+        myPublication: JSON.stringify({
+          title: mine?.title ?? v.offeredTitle,
+          hours: mine?.estimatedHours ?? v.offeredHours,
+        }),
+        theirPublication: JSON.stringify({
+          title: their.title,
+          hours: their.hours,
+          kind: their.kind,
+        }),
+        counterpartFirstName: their.ownerDisplayName?.split(' ')[0] ?? null,
+      });
+      const d = res.data;
+      if (res.errors?.length || !d) {
+        setAiError('El asistente no pudo sugerir una propuesta. Complétala manualmente.');
+        return;
+      }
+      if (d.message) setValue('message', d.message);
+      if (d.offeredTitle) setValue('offeredTitle', d.offeredTitle);
+      if (d.offeredHours) setValue('offeredHours', d.offeredHours);
+      if (d.conditions) setValue('conditions', d.conditions);
+      if (d.dueInDays) {
+        const dt = new Date(Date.now() + d.dueInDays * 86400_000);
+        setValue('dueDate', dt.toISOString().slice(0, 10));
+      }
+    } catch {
+      setAiError('El asistente no está disponible ahora. Complétala manualmente.');
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   const err = (n: keyof FormValues) => errors[n]?.message;
@@ -207,14 +248,31 @@ export function ProposalForm({
         />
       </div>
 
+      {aiError && (
+        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          {aiError}
+        </p>
+      )}
       {serverError && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
           {serverError}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Enviando…' : 'Enviar propuesta'}
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button
+          type="button"
+          variant="outline"
+          className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+          disabled={aiBusy}
+          onClick={suggestWithAi}
+        >
+          <Sparkles className="h-4 w-4" aria-hidden />
+          {aiBusy ? 'Sugiriendo…' : 'Sugerir propuesta'}
+        </Button>
+        <Button type="submit" disabled={isSubmitting} className="flex-1">
+          {isSubmitting ? 'Enviando…' : 'Enviar propuesta'}
+        </Button>
+      </div>
     </form>
   );
 }
