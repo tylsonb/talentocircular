@@ -35,6 +35,8 @@ Muchas personas y micro-emprendedores tienen **talento pero no liquidez**: neces
 - Ofertas y necesidades por categoría y habilidad; exploración pública con filtros.
 - Coincidencias recíprocas con motivos legibles.
 - Propuestas de intercambio, acuerdo y confirmación bilateral.
+- **Asistente de IA generativa** (Amazon Bedrock · Claude): a partir de una frase simple redacta la publicación completa (título, descripción, categoría, habilidad, modalidad, horas) y sugiere propuestas de intercambio equilibradas. El usuario siempre revisa y confirma.
+- **Panel de administración** con métricas de impacto de la comunidad (usuarios, publicaciones activas, intercambios completados, horas intercambiadas, categorías más activas).
 - Rutas privadas protegidas y rol administrador asignado fuera de la aplicación.
 
 ## Arquitectura en AWS
@@ -65,6 +67,8 @@ Navegador ──HTTPS──▶ Amplify Hosting (Next.js 15 SSR, CloudFront)
 | **AWS IAM** | Un rol por función con acciones y tablas/índices concretos (mínimo privilegio, sin `*`) |
 | **AWS CloudFormation / CDK** | Despliegue reproducible de todo el backend por rama (sandbox por desarrollador, staging, producción) |
 | **Amazon CloudWatch** | Logs estructurados de Lambdas y builds, sin datos personales |
+| **Amazon Bedrock** | IA generativa (Claude Haiku 4.5) vía Amplify AI Kit: asistente de redacción de publicaciones y propuestas, solo para usuarios autenticados y sin enviar datos personales al modelo |
+| **AWS Budgets** | Presupuesto mensual con alertas por correo para controlar el gasto |
 | **Amazon CloudFront / S3** | Distribución y artefactos del sitio, gestionados por Amplify Hosting |
 
 ### Decisiones de seguridad destacadas
@@ -100,4 +104,4 @@ Verificación: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run bui
 
 ## Próximos pasos
 
-Negociación con revisiones, valoraciones, notificaciones por correo (SES), fotos de perfil (S3), panel de moderación, dominio propio y piloto con una comunidad de emprendedores.
+Negociación con revisiones, valoraciones, notificaciones por correo (SES), fotos de perfil (S3), moderación de contenido (incluida asistida por IA), dominio propio y piloto con una comunidad de emprendedores.
