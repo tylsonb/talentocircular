@@ -293,16 +293,3 @@ need(valentina, 'educacion-e-idiomas', 'Matemáticas', { title: 'Tutoría de mat
 need(andres, 'oficios-y-reparaciones', 'Carpintería', { title: 'Repisa a medida para taller', description: 'Busco a alguien que fabrique e instale una repisa de 2 metros.', city: 'Concepción', commune: 'Concepción', hours: 3, deadline: '2026-02-20' });
 
 console.log(`Demo sembrada: ${USERS.length} usuarios, ${i} publicaciones.`);
-
-// ---- Limpieza: filas huérfanas de demos anteriores ----
-for (const [table, id] of [
-  ['Offers', '1afa813e-8ce1-4a0c-9909-6144994ea92d'],
-  ['Needs', '7041950f-d191-44c0-8b1a-51533099d970'],
-] as const) {
-  try {
-    aws(['dynamodb', 'delete-item', '--table-name', tableName(table), '--key', JSON.stringify({ id: S(id) })]);
-    console.log(`borrado huérfano ${table} ${id}`);
-  } catch {
-    /* ya no existe */
-  }
-}
