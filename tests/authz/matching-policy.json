@@ -1,0 +1,44 @@
+﻿{
+    "RoleName": "amplify-talentocircular-t-matchinglambdaServiceRole-dU6l54QAh8NA",
+    "PolicyName": "matchinglambdaServiceRoleDefaultPolicy80027953",
+    "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
+                    "dynamodb:Query"
+                ],
+                "Resource": [
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Offers-7xn5dk2gq5eg3eddntqrjxa3l4-NONE",
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Offers-7xn5dk2gq5eg3eddntqrjxa3l4-NONE/index/byCategoryStatus",
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Offers-7xn5dk2gq5eg3eddntqrjxa3l4-NONE/index/byOwner"
+                ],
+                "Effect": "Allow"
+            },
+            {
+                "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
+                    "dynamodb:Query"
+                ],
+                "Resource": [
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Needs-7xn5dk2gq5eg3eddntqrjxa3l4-NONE",
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Needs-7xn5dk2gq5eg3eddntqrjxa3l4-NONE/index/byCategoryStatus",
+                    "arn:aws:dynamodb:us-east-2:416338380795:table/Needs-7xn5dk2gq5eg3eddntqrjxa3l4-NONE/index/byOwner"
+                ],
+                "Effect": "Allow"
+            },
+            {
+                "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
+                    "dynamodb:Query"
+                ],
+                "Resource": "arn:aws:dynamodb:us-east-2:416338380795:table/Users-7xn5dk2gq5eg3eddntqrjxa3l4-NONE",
+                "Effect": "Allow"
+            }
+        ]
+    }
+}

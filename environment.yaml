@@ -1,0 +1,42 @@
+machine_type: medium
+
+setup:
+  - name: Node.js 22 (toolchain principal, .nvmrc)
+    script: |
+      curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+      sudo apt-get install -y nodejs
+      node --version
+  - name: Node.js 20 portable (solo para ampx sandbox/pipeline-deploy)
+    script: |
+      mkdir -p ~/node20
+      curl -fsSL https://nodejs.org/dist/v20.20.2/node-v20.20.2-linux-x64.tar.xz | tar -xJ -C ~/node20 --strip-components=1
+      ~/node20/bin/node --version
+      # Uso: PATH=~/node20/bin:$PATH npx ampx sandbox
+      # Motivo: Node >=22.18/24 rompe la resolucion de modulos del CDK assembly
+      # (ver docs/deployment.md — "Notas operativas")
+  - name: AWS CLI v2
+    script: |
+      curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscli.zip
+      unzip -qo /tmp/awscli.zip -d /tmp
+      sudo /tmp/aws/install --update
+      aws --version
+  - name: Dependencias npm
+    script: |
+      npm ci
+  - name: Verificaciones del repo
+    script: |
+      npm run check:pins
+      npm run check:env
+      npm run lint
+      npm run typecheck
+      npm test -- --run
+
+secrets:
+  - name: AWS_ACCESS_KEY_ID
+    description: Access key del usuario/rol de despliegue (cuenta 416338380795, region us-east-2). Alternativa en sesiones interactivas: `aws login` con perfil tbellodev.
+  - name: AWS_SECRET_ACCESS_KEY
+    description: Secret key correspondiente a AWS_ACCESS_KEY_ID.
+  - name: AWS_DEFAULT_REGION
+    description: us-east-2
+  - name: GITHUB_PAT
+    description: Fine-grained PAT del repo tylsonb/talentocircular con Contents: Read and write (para push) — la app Amplify ya usa uno read-only.
