@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Megaphone, Search, User } from 'lucide-react';
 import { requireUser } from '@/lib/auth/server';
 import { getMyProfile, listMyNeeds, listMyOffers } from '@/lib/api/mine';
+import { DashboardCounts } from '@/components/agreements/dashboard-counts';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,8 @@ export default async function DashboardPage() {
           </p>
         </Link>
       </div>
+
+      <DashboardCounts />
 
       <div className="mt-8 flex flex-wrap gap-3">
         <Link
