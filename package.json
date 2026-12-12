@@ -13,6 +13,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "admin:promote": "node --experimental-strip-types scripts/promote-admin.ts",
     "check:pins": "node scripts/check-pins.mjs",
     "check:env": "node scripts/check-public-env.mjs",
     "amplify:sandbox": "ampx sandbox"
@@ -36,8 +38,11 @@
   "devDependencies": {
     "@aws-amplify/backend": "1.25.1",
     "@aws-amplify/backend-cli": "1.10.1",
+    "@aws-sdk/client-cognito-identity-provider": "3.1185.0",
     "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
+    "@types/aws-lambda": "8.10.164",
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

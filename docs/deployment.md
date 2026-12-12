@@ -19,6 +19,8 @@
   se configura en E8).
 - `amplify_outputs.json` se genera en cada ambiente (`ampx pipeline-deploy` lo
   produce en el build de backend) y **no** se versiona.
+- **Pendiente OP-16:** el correo de Cognito sigue en el remitente por defecto
+  (sin SES) por decisión del usuario; configurar identidad SES en staging.
 
 ## Variables públicas (AT-3)
 
