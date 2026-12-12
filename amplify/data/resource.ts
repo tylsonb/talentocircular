@@ -1,14 +1,610 @@
 import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
+import { catalog } from '../functions/catalog/resource';
 
-// TC-002: modelo de humo para validar la cadena AppSync → DynamoDB.
-// Los modelos de negocio (13 + técnicos) se definen en TC-004/TC-005
-// tras la aprobación de docs/data-model.md (gate AT-2).
+// Modelos según docs/data-model.md (APROBADO, PR #9): §4 campos, §5 índices,
+// §7 reglas de lectura (mutaciones y suscripciones deshabilitadas, ADR-004).
 const schema = a.schema({
-  SmokePing: a
-    .model({
-      message: a.string().required(),
+  // ---- Enumeraciones (§3) ----
+  Modality: a.enum(['ONLINE', 'IN_PERSON', 'HYBRID']),
+  UserStatus: a.enum(['ACTIVE', 'SUSPENDED']),
+  PublicationStatus: a.enum([
+    'DRAFT',
+    'ACTIVE',
+    'PAUSED',
+    'CLOSED',
+    'MODERATED',
+  ]),
+  BusinessStatus: a.enum(['ACTIVE', 'INACTIVE', 'MODERATED']),
+  ProposalStatus: a.enum([
+    'PENDING',
+    'NEGOTIATING',
+    'ACCEPTED',
+    'REJECTED',
+    'CANCELLED',
+  ]),
+  AgreementStatus: a.enum([
+    'ACCEPTED',
+    'IN_PROGRESS',
+    'COMPLETED',
+    'CANCELLED',
+    'DISPUTED',
+  ]),
+  ConfirmationType: a.enum(['COMMITMENT_FULFILLED']),
+  ReportStatus: a.enum(['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED']),
+  ReportReason: a.enum([
+    'SPAM',
+    'INAPPROPRIATE_CONTENT',
+    'FRAUD_OR_MISLEADING',
+    'NON_COMPLIANCE',
+    'HARASSMENT',
+    'OTHER',
+  ]),
+  ResolutionAction: a.enum([
+    'DISMISS',
+    'RESUME_AGREEMENT',
+    'CANCEL_AGREEMENT',
+    'MODERATE_PUBLICATION',
+    'SUSPEND_USER',
+  ]),
+  NotificationEvent: a.enum([
+    'PROPOSAL_RECEIVED',
+    'PROPOSAL_CHANGES_REQUESTED',
+    'PROPOSAL_ACCEPTED',
+    'PROPOSAL_REJECTED',
+    'PROPOSAL_CANCELLED',
+    'AGREEMENT_CREATED',
+    'AGREEMENT_STARTED',
+    'COUNTERPART_CONFIRMED',
+    'AGREEMENT_COMPLETED',
+    'CANCELLATION_REQUESTED',
+    'AGREEMENT_CANCELLED',
+    'AGREEMENT_DISPUTED',
+    'REVIEW_RECEIVED',
+    'PUBLICATION_MODERATED',
+    'ACCOUNT_SUSPENDED',
+    'REPORT_RESOLVED',
+  ]),
+  EmailStatus: a.enum(['PENDING', 'SENT', 'SKIPPED', 'FAILED']),
+
+  // ---- Tipos públicos (§6.6; sin email/phone/firstName/lastName/cognitoSub) ----
+  RatingSummary: a.customType({
+    average: a.float(),
+    total: a.integer(),
+    fulfillmentAverage: a.float(),
+    communicationAverage: a.float(),
+    completedExchanges: a.integer(),
+  }),
+  PublicProfile: a.customType({
+    id: a.id().required(),
+    displayName: a.string(),
+    avatarUrl: a.url(),
+    bio: a.string(),
+    city: a.string(),
+    commune: a.string(),
+    modality: a.ref('Modality'),
+    portfolioUrl: a.url(),
+    rating: a.ref('RatingSummary'),
+  }),
+  PagedPublicProfiles: a.customType({
+    items: a.ref('PublicProfile').array(),
+    nextToken: a.string(),
+  }),
+  PingResult: a.customType({
+    ok: a.boolean().required(),
+    at: a.datetime().required(),
+    stage: a.string(),
+  }),
+
+  // ---- Operaciones personalizadas (TC-004.4/004.6) ----
+  // AppSync reporta los errores de Lambda como errorType 'Lambda:Unhandled';
+  // el código AppError viaja al inicio de error.message ('CODE: …') — ver
+  // src/lib/api/errors.ts.
+  ping: a
+    .query()
+    .returns(a.ref('PingResult'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  createMyProfile: a
+    .mutation()
+    .arguments({
+      displayName: a.string().required(),
+      firstName: a.string().required(),
+      lastName: a.string().required(),
+      bio: a.string(),
+      city: a.string(),
+      commune: a.string(),
+      modality: a.ref('Modality'),
+      portfolioUrl: a.url(),
+      phone: a.string(),
+      avatarKey: a.string(),
     })
-    .authorization((allow) => [allow.owner()]),
+    .returns(a.ref('PublicProfile'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  updateMyProfile: a
+    .mutation()
+    .arguments({
+      displayName: a.string(),
+      firstName: a.string(),
+      lastName: a.string(),
+      bio: a.string(),
+      city: a.string(),
+      commune: a.string(),
+      modality: a.ref('Modality'),
+      portfolioUrl: a.url(),
+      phone: a.string(),
+      avatarKey: a.string(),
+    })
+    .returns(a.ref('PublicProfile'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  getPublicProfile: a
+    .query()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('PublicProfile'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+  listPublicProfiles: a
+    .query()
+    .arguments({ limit: a.integer(), nextToken: a.string() })
+    .returns(a.ref('PagedPublicProfiles'))
+    .authorization((allow) => [allow.guest(), allow.authenticated()])
+    .handler(a.handler.function(catalog)),
+
+  // ---- 4.1 Users ----
+  Users: a
+    .model({
+      id: a.id().required(),
+      cognitoSub: a.string().required(),
+      firstName: a.string().required(),
+      lastName: a.string().required(),
+      displayName: a.string().required(),
+      email: a.email().required(),
+      phone: a.string(),
+      avatarKey: a.string(),
+      bio: a.string(),
+      city: a.string(),
+      commune: a.string(),
+      countryCode: a.string().required(),
+      modality: a.ref('Modality'),
+      portfolioUrl: a.url(),
+      status: a.ref('UserStatus').required(),
+      profileCompleted: a.boolean().required(),
+      ratingCount: a.integer().required(),
+      ratingSum: a.integer().required(),
+      fulfillmentSum: a.integer().required(),
+      communicationSum: a.integer().required(),
+      completedExchanges: a.integer().required(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('cognitoSub').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('status')
+        .sortKeys(['createdAt'])
+        .name('byStatus')
+        .queryField('listUsersByStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.2 BusinessProfiles ----
+  BusinessProfiles: a
+    .model({
+      ownerId: a.id().required(),
+      name: a.string().required(),
+      description: a.string(),
+      categoryId: a.id().required(),
+      logoKey: a.string(),
+      website: a.url(),
+      city: a.string(),
+      commune: a.string(),
+      status: a.ref('BusinessStatus').required(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('ownerId')
+        .sortKeys(['createdAt'])
+        .name('byOwner')
+        .queryField('listBusinessProfilesByOwner'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.3 Categories ----
+  Categories: a
+    .model({
+      name: a.string().required(),
+      slug: a.string().required(),
+      description: a.string(),
+      parentId: a.id(),
+      isActive: a.boolean().required(),
+      scope: a.string().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.guest().to(['read']),
+      allow.authenticated().to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('scope')
+        .sortKeys(['name'])
+        .name('byScope')
+        .queryField('listCategoriesByScope'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.4 Skills ----
+  Skills: a
+    .model({
+      categoryId: a.id().required(),
+      name: a.string().required(),
+      slug: a.string().required(),
+      description: a.string(),
+      isActive: a.boolean().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.guest().to(['read']),
+      allow.authenticated().to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('categoryId')
+        .sortKeys(['name'])
+        .name('byCategory')
+        .queryField('listSkillsByCategory'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.5 Offers / 4.6 Needs (misma forma) ----
+  Offers: a
+    .model({
+      ownerId: a.id().required(),
+      businessId: a.id(),
+      skillId: a.id().required(),
+      categoryId: a.id().required(),
+      title: a.string().required(),
+      description: a.string().required(),
+      modality: a.ref('Modality').required(),
+      city: a.string(),
+      commune: a.string(),
+      estimatedHours: a.float().required(),
+      availability: a.string(),
+      requirements: a.string(),
+      status: a.ref('PublicationStatus').required(),
+      searchText: a.string().required(),
+      gsiStatusCreated: a.string().required(),
+      moderationReason: a.string(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('ownerId')
+        .sortKeys(['createdAt'])
+        .name('byOwner')
+        .queryField('listOffersByOwner'),
+      index('categoryId')
+        .sortKeys(['gsiStatusCreated'])
+        .name('byCategoryStatus')
+        .queryField('listOffersByCategoryStatus'),
+      index('city')
+        .sortKeys(['gsiStatusCreated'])
+        .name('byCityStatus')
+        .queryField('listOffersByCityStatus'),
+      index('status')
+        .sortKeys(['createdAt'])
+        .name('byStatus')
+        .queryField('listOffersByStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  Needs: a
+    .model({
+      ownerId: a.id().required(),
+      businessId: a.id(),
+      skillId: a.id().required(),
+      categoryId: a.id().required(),
+      title: a.string().required(),
+      description: a.string().required(),
+      modality: a.ref('Modality').required(),
+      city: a.string(),
+      commune: a.string(),
+      expectedHours: a.float().required(),
+      deadline: a.date().required(),
+      status: a.ref('PublicationStatus').required(),
+      searchText: a.string().required(),
+      gsiStatusCreated: a.string().required(),
+      moderationReason: a.string(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('ownerId').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('ownerId')
+        .sortKeys(['createdAt'])
+        .name('byOwner')
+        .queryField('listNeedsByOwner'),
+      index('categoryId')
+        .sortKeys(['gsiStatusCreated'])
+        .name('byCategoryStatus')
+        .queryField('listNeedsByCategoryStatus'),
+      index('city')
+        .sortKeys(['gsiStatusCreated'])
+        .name('byCityStatus')
+        .queryField('listNeedsByCityStatus'),
+      index('status')
+        .sortKeys(['createdAt'])
+        .name('byStatus')
+        .queryField('listNeedsByStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.7 ExchangeProposals ----
+  ExchangeProposals: a
+    .model({
+      senderId: a.id().required(),
+      receiverId: a.id().required(),
+      senderOfferId: a.id(),
+      receiverOfferId: a.id(),
+      requestedNeedId: a.id(),
+      message: a.string(),
+      proposedTerms: a.json().required(),
+      status: a.ref('ProposalStatus').required(),
+      participantIds: a.string().array().required(),
+      currentRevision: a.integer().required(),
+      gsiStatusUpdated: a.string().required(),
+      lockKey: a.string().required(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownersDefinedIn('participantIds').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('senderId')
+        .sortKeys(['createdAt'])
+        .name('bySender')
+        .queryField('listProposalsBySender'),
+      index('receiverId')
+        .sortKeys(['gsiStatusUpdated'])
+        .name('byReceiverStatus')
+        .queryField('listProposalsByReceiverStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.8 ProposalRevisions ----
+  ProposalRevisions: a
+    .model({
+      proposalId: a.id().required(),
+      version: a.integer().required(),
+      terms: a.json().required(),
+      changedBy: a.id().required(),
+      acceptedBySender: a.boolean().required(),
+      acceptedByReceiver: a.boolean().required(),
+      participantIds: a.string().array().required(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownersDefinedIn('participantIds').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('proposalId')
+        .sortKeys(['version'])
+        .name('byProposal')
+        .queryField('listRevisionsByProposal'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.9 ExchangeAgreements ----
+  ExchangeAgreements: a
+    .model({
+      proposalId: a.id().required(),
+      participantAId: a.id().required(),
+      participantBId: a.id().required(),
+      termsSnapshot: a.json().required(),
+      termsHash: a.string().required(),
+      status: a.ref('AgreementStatus').required(),
+      acceptedAt: a.datetime().required(),
+      startedAt: a.datetime(),
+      completedAt: a.datetime(),
+      participantIds: a.string().array().required(),
+      confirmedByA: a.boolean().required(),
+      confirmedByB: a.boolean().required(),
+      cancellationRequestedBy: a.id(),
+      cancellationReason: a.string(),
+      contactSharedByA: a.boolean().required(),
+      contactSharedByB: a.boolean().required(),
+      gsiStatusUpdated: a.string().required(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownersDefinedIn('participantIds').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('participantAId')
+        .sortKeys(['gsiStatusUpdated'])
+        .name('byParticipantA')
+        .queryField('listAgreementsByParticipantA'),
+      index('participantBId')
+        .sortKeys(['gsiStatusUpdated'])
+        .name('byParticipantB')
+        .queryField('listAgreementsByParticipantB'),
+      index('status')
+        .sortKeys(['updatedAt'])
+        .name('byStatus')
+        .queryField('listAgreementsByStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.10 ExchangeConfirmations ----
+  ExchangeConfirmations: a
+    .model({
+      agreementId: a.id().required(),
+      participantId: a.id().required(),
+      confirmationType: a.ref('ConfirmationType').required(),
+      notes: a.string(),
+      participantIds: a.string().array().required(),
+      confirmedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownersDefinedIn('participantIds').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('agreementId')
+        .sortKeys(['confirmedAt'])
+        .name('byAgreement')
+        .queryField('listConfirmationsByAgreement'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.11 Reviews ----
+  Reviews: a
+    .model({
+      agreementId: a.id().required(),
+      reviewerId: a.id().required(),
+      reviewedUserId: a.id().required(),
+      rating: a.integer().required(),
+      fulfillmentRating: a.integer().required(),
+      communicationRating: a.integer().required(),
+      comment: a.string(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('reviewerId').identityClaim('sub').to(['read']),
+      allow.ownerDefinedIn('reviewedUserId').identityClaim('sub').to(['read']),
+      allow.group('ADMIN').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('reviewedUserId')
+        .sortKeys(['createdAt'])
+        .name('byReviewedUser')
+        .queryField('listReviewsByReviewedUser'),
+      index('agreementId')
+        .sortKeys(['createdAt'])
+        .name('byAgreement')
+        .queryField('listReviewsByAgreement'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.12 Reports ----
+  Reports: a
+    .model({
+      reporterId: a.id().required(),
+      reportedUserId: a.id(),
+      agreementId: a.id(),
+      offerId: a.id(),
+      needId: a.id(),
+      reason: a.ref('ReportReason').required(),
+      description: a.string().required(),
+      status: a.ref('ReportStatus').required(),
+      resolution: a.string(),
+      resolutionAction: a.ref('ResolutionAction'),
+      resolvedBy: a.id(),
+      resolvedAt: a.datetime(),
+      version: a.integer().required(),
+      createdAt: a.datetime().required(),
+      updatedAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.group('ADMIN').to(['read'])])
+    .secondaryIndexes((index) => [
+      index('status')
+        .sortKeys(['createdAt'])
+        .name('byStatus')
+        .queryField('listReportsByStatus'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.13 Notifications ----
+  Notifications: a
+    .model({
+      recipientId: a.id().required(),
+      eventType: a.ref('NotificationEvent').required(),
+      title: a.string().required(),
+      body: a.string().required(),
+      resourceType: a.string(),
+      resourceId: a.id(),
+      readAt: a.datetime(),
+      emailStatus: a.ref('EmailStatus').required(),
+      emailSentAt: a.datetime(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [
+      allow.ownerDefinedIn('recipientId').identityClaim('sub').to(['read']),
+    ])
+    .secondaryIndexes((index) => [
+      index('recipientId')
+        .sortKeys(['createdAt'])
+        .name('byRecipient')
+        .queryField('listNotificationsByRecipient'),
+    ])
+    .disableOperations(['mutations', 'subscriptions']),
+
+  // ---- 4.14 Modelos técnicos: sin acceso de clientes ----
+  UniquenessLock: a
+    .model({
+      resourceType: a.string(),
+      resourceId: a.string(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.group('ADMIN').to(['read'])])
+    .disableOperations(['queries', 'mutations', 'subscriptions']),
+
+  AdminAuditLog: a
+    .model({
+      adminId: a.id().required(),
+      action: a.string().required(),
+      targetType: a.string(),
+      targetId: a.string(),
+      reason: a.string(),
+      details: a.json(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.group('ADMIN').to(['read'])])
+    .secondaryIndexes((index) => [
+      index('adminId')
+        .sortKeys(['createdAt'])
+        .name('byAdmin')
+        .queryField('listAuditLogByAdmin'),
+      index('targetId')
+        .sortKeys(['createdAt'])
+        .name('byTarget')
+        .queryField('listAuditLogByTarget'),
+    ])
+    .disableOperations(['queries', 'mutations', 'subscriptions']),
+
+  MetricSnapshot: a
+    .model({
+      metrics: a.json(),
+      createdAt: a.datetime().required(),
+    })
+    .authorization((allow) => [allow.group('ADMIN').to(['read'])])
+    .disableOperations(['queries', 'mutations', 'subscriptions']),
 });
 
 export type Schema = ClientSchema<typeof schema>;
