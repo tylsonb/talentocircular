@@ -1,6 +1,6 @@
 # TalentoCircular — Modelo de datos (gate AT-2)
 
-> **Estado:** BORRADOR — pendiente de aprobación (TC-004.1, RT-02.3).
+> **Estado:** APROBADO (PR #9). Aprobado por: tylsonb · Fecha: 2026-12-12.
 > **Fuente:** `design.md` §6 (modelo), §7 (índices y patrones), §8 (autorización), §11–§12 (estados y transacciones).
 > **Regla:** ningún modelo de Amplify Data se escribe antes de aprobar este documento. Cualquier patrón de acceso nuevo se agrega **aquí primero** (design §7).
 

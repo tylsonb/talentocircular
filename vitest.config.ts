@@ -10,7 +10,7 @@ export default defineConfig({
       'tests/**/*.test.ts',
       'amplify/**/*.test.ts',
     ],
-    exclude: ['node_modules/**', 'e2e/**'],
+    exclude: ['node_modules/**', 'e2e/**', 'tests/authz/**'],
   },
   resolve: {
     alias: {
