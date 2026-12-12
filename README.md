@@ -41,18 +41,9 @@ Muchas personas y micro-emprendedores tienen **talento pero no liquidez**: neces
 
 ## Arquitectura en AWS
 
-```
-Navegador ──HTTPS──▶ Amplify Hosting (Next.js 15 SSR, CloudFront)
-     │                       │
-     │  Cognito (login)      │  SSR con sesión en cookies
-     ▼                       ▼
- Amazon Cognito ───JWT───▶ AWS AppSync (GraphQL)
- (User Pool, grupos           │
-  USER/ADMIN, Identity Pool)  ├─ lecturas propias ──▶ Amazon DynamoDB
-                              └─ operaciones ───────▶ AWS Lambda ──▶ DynamoDB
-                                 (catalog, matching,     (IAM mínimo por función)
-                                  proposals, agreements…)
-```
+![Arquitectura serverless de TalentoCircular en AWS](docs/arquitectura.drawio.svg)
+
+> Diagrama con los [íconos oficiales de AWS](https://aws.amazon.com/es/architecture/icons/). Fuente editable: `docs/arquitectura.drawio.svg` (se abre con draw.io o la extensión *Draw.io Integration* de VS Code).
 
 ### Servicios de AWS utilizados
 
