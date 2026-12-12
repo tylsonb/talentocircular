@@ -156,11 +156,13 @@ wire(
 
 wire(
   fns.matching,
-  ['USERS_TABLE', 'OFFERS_TABLE', 'NEEDS_TABLE'],
+  ['USERS_TABLE', 'OFFERS_TABLE', 'NEEDS_TABLE', 'CATEGORIES_TABLE', 'SKILLS_TABLE'],
   [
     { model: 'Offers', access: 'read', indexes: [INDEX_BY_CATEGORY_STATUS, INDEX_BY_OWNER] },
     { model: 'Needs', access: 'read', indexes: [INDEX_BY_CATEGORY_STATUS, INDEX_BY_OWNER] },
     { model: 'Users', access: 'read' },
+    { model: 'Categories', access: 'read' },
+    { model: 'Skills', access: 'read' },
   ],
 );
 
@@ -197,8 +199,14 @@ wire(
     'REVIEWS_TABLE',
     'REPORTS_TABLE',
     'NOTIFICATIONS_TABLE',
+    'PROPOSALS_TABLE',
+    'OFFERS_TABLE',
+    'NEEDS_TABLE',
   ],
   [
+    { model: 'ExchangeProposals', access: 'read' },
+    { model: 'Offers', access: 'read' },
+    { model: 'Needs', access: 'read' },
     {
       model: 'ExchangeAgreements',
       access: 'write',

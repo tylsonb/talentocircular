@@ -368,11 +368,17 @@ describe('authz: esquema generado (introspección)', () => {
 
     // Solo las mutaciones personalizadas del catálogo; ninguna CRUD de modelo.
     expect(mutationFields.sort()).toEqual([
+      'acceptProposal',
+      'cancelProposal',
       'closeNeed',
       'closeOffer',
+      'confirmCommitment',
       'createMyProfile',
       'createNeed',
       'createOffer',
+      'createProposal',
+      'rejectProposal',
+      'startAgreement',
       'updateMyProfile',
       'updateNeed',
       'updateOffer',

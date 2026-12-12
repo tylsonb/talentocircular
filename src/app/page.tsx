@@ -72,13 +72,13 @@ export default async function Home() {
           </div>
 
           {/* Visual decorativo: tarjetas de intercambio */}
-          <div className="relative hidden h-64 md:block" aria-hidden>
-            <div className="absolute left-4 top-4 w-64 rotate-[-6deg] rounded-2xl bg-white/95 p-4 text-left shadow-2xl">
+          <div className="relative hidden h-72 md:block" aria-hidden>
+            <div className="absolute left-0 top-0 w-64 rotate-[-6deg] rounded-2xl bg-white/95 p-4 text-left shadow-2xl">
               <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">Ofrezco</p>
               <p className="mt-1 font-bold text-slate-800">Diseño de logos</p>
               <p className="mt-1 text-xs text-slate-500">Identidad visual · 3 h</p>
             </div>
-            <div className="absolute right-4 top-24 w-64 rotate-[5deg] rounded-2xl bg-white/95 p-4 text-left shadow-2xl">
+            <div className="absolute bottom-0 right-0 w-64 rotate-[5deg] rounded-2xl bg-white/95 p-4 text-left shadow-2xl">
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-600">Necesito</p>
               <p className="mt-1 font-bold text-slate-800">Clases de inglés</p>
               <p className="mt-1 text-xs text-slate-500">Conversacional · 2 h</p>
@@ -197,7 +197,7 @@ export default async function Home() {
       </section>
 
       {/* Últimas publicaciones */}
-      {(offers?.items?.length || needs?.items?.length) && (
+      {Boolean(offers?.items?.length || needs?.items?.length) && (
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10">
           {offers?.items?.length ? (
             <>

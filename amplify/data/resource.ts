@@ -1,5 +1,8 @@
 import { a, defineData, type ClientSchema } from '@aws-amplify/backend';
 import { catalog } from '../functions/catalog/resource';
+import { matching } from '../functions/matching/resource';
+import { proposals } from '../functions/proposals/resource';
+import { agreements } from '../functions/agreements/resource';
 
 // Modelos según docs/data-model.md (APROBADO, PR #9): §4 campos, §5 índices,
 // §7 reglas de lectura (mutaciones y suscripciones deshabilitadas, ADR-004).
@@ -139,6 +142,73 @@ const schema = a.schema({
   PagedNeeds: a.customType({
     items: a.ref('PublicNeed').array(),
     nextToken: a.string(),
+  }),
+
+  // ---- Intercambios: matching, propuestas, acuerdos ----
+  MatchCounterpart: a.customType({
+    id: a.id(),
+    displayName: a.string(),
+    city: a.string(),
+  }),
+  Match: a.customType({
+    id: a.id().required(),
+    kind: a.string().required(),
+    score: a.float(),
+    reciprocal: a.boolean(),
+    reasons: a.string().array(),
+    myPublicationId: a.id(),
+    myPublicationTitle: a.string(),
+    theirOffer: a.ref('PublicOffer'),
+    theirNeed: a.ref('PublicNeed'),
+    counterpart: a.ref('MatchCounterpart'),
+    createdAt: a.datetime(),
+  }),
+  ProposalView: a.customType({
+    id: a.id().required(),
+    status: a.ref('ProposalStatus'),
+    message: a.string(),
+    direction: a.string(),
+    senderId: a.id(),
+    receiverId: a.id(),
+    senderOfferId: a.id(),
+    receiverOfferId: a.id(),
+    requestedNeedId: a.id(),
+    proposedTerms: a.json(),
+    counterpartId: a.id(),
+    counterpartDisplayName: a.string(),
+    counterpartCity: a.string(),
+    senderOfferTitle: a.string(),
+    receiverOfferTitle: a.string(),
+    requestedNeedTitle: a.string(),
+    createdAt: a.datetime(),
+    updatedAt: a.datetime(),
+  }),
+  ConfirmationView: a.customType({
+    participantId: a.id(),
+    notes: a.string(),
+    confirmedAt: a.datetime(),
+  }),
+  AgreementView: a.customType({
+    id: a.id().required(),
+    proposalId: a.id(),
+    status: a.ref('AgreementStatus'),
+    termsSnapshot: a.json(),
+    acceptedAt: a.datetime(),
+    startedAt: a.datetime(),
+    completedAt: a.datetime(),
+    participantAId: a.id(),
+    participantBId: a.id(),
+    confirmedByA: a.boolean(),
+    confirmedByB: a.boolean(),
+    iAmA: a.boolean(),
+    counterpartId: a.id(),
+    counterpartDisplayName: a.string(),
+    counterpartCity: a.string(),
+    senderOfferTitle: a.string(),
+    receiverOfferTitle: a.string(),
+    requestedNeedTitle: a.string(),
+    confirmations: a.ref('ConfirmationView').array(),
+    updatedAt: a.datetime(),
   }),
 
   // ---- Operaciones personalizadas (TC-004.4/004.6) ----
@@ -313,6 +383,76 @@ const schema = a.schema({
     .returns(a.ref('PagedNeeds'))
     .authorization((allow) => [allow.guest(), allow.authenticated()])
     .handler(a.handler.function(catalog)),
+
+  // ---- Coincidencias (matching) ----
+  getMyMatches: a
+    .query()
+    .returns(a.ref('Match').array())
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(matching)),
+
+  // ---- Propuestas (proposals) ----
+  createProposal: a
+    .mutation()
+    .arguments({
+      receiverId: a.id().required(),
+      senderOfferId: a.id(),
+      receiverOfferId: a.id(),
+      requestedNeedId: a.id(),
+      message: a.string(),
+      terms: a.json().required(),
+    })
+    .returns(a.ref('ProposalView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(proposals)),
+  acceptProposal: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.json())
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(proposals)),
+  rejectProposal: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('ProposalView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(proposals)),
+  cancelProposal: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('ProposalView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(proposals)),
+  listMyProposals: a
+    .query()
+    .returns(a.ref('ProposalView').array())
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(proposals)),
+
+  // ---- Acuerdos (agreements) ----
+  startAgreement: a
+    .mutation()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('AgreementView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(agreements)),
+  confirmCommitment: a
+    .mutation()
+    .arguments({ id: a.id().required(), notes: a.string() })
+    .returns(a.ref('AgreementView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(agreements)),
+  listMyAgreements: a
+    .query()
+    .returns(a.ref('AgreementView').array())
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(agreements)),
+  getAgreementDetail: a
+    .query()
+    .arguments({ id: a.id().required() })
+    .returns(a.ref('AgreementView'))
+    .authorization((allow) => [allow.authenticated()])
+    .handler(a.handler.function(agreements)),
 
   // ---- 4.1 Users ----
   Users: a
