@@ -96,42 +96,42 @@ Dependencias clave: **G2 → E3** · **índices aprobados (TC-004.1) → E4 y E5
 
 ### ENTREGA 2 — Autenticación · *Cognito registra e identifica usuarios*
 
-- [ ] **TC-003 · Configurar Cognito** — *Req: REQ-01, RNF-01 · Diseño: §15.1*
-  - [ ] 003.1 `defineAuth`: inicio de sesión por correo, verificación por código, recuperación de contraseña por correo.
-  - [ ] 003.2 **Política de contraseñas** (OP-11: mínimo 10, mayúscula, minúscula, número) y `PreventUserExistenceErrors`.
-  - [ ] 003.3 Grupos **`USER`** y **`ADMIN`**; función `post-confirmation` que agrega a `USER` con permiso mínimo (`AdminAddUserToGroup` solo sobre el User Pool).
-  - [ ] 003.4 Confirmar que **no existe** ningún atributo personalizado que otorgue roles y que el cliente del *pool* no puede escribir grupos.
-  - [ ] 003.5 Correo por **SES** en *staging* (identidad verificada; en *sandbox* de SES solo a destinatarios verificados) (OP-16).
-  - [ ] 003.6 `scripts/promote-admin.ts`: asignación de `ADMIN` **fuera de la aplicación**, con credenciales de operador; no se despliega con la app.
+- [x] **TC-003 · Configurar Cognito** — *Req: REQ-01, RNF-01 · Diseño: §15.1*
+  - [x] 003.1 `defineAuth`: inicio de sesión por correo, verificación por código, recuperación de contraseña por correo.
+  - [x] 003.2 **Política de contraseñas** (OP-11: mínimo 10, mayúscula, minúscula, número) y `PreventUserExistenceErrors`.
+  - [x] 003.3 Grupos **`USER`** y **`ADMIN`**; función `post-confirmation` que agrega a `USER` con permiso mínimo (`AdminAddUserToGroup` solo sobre el User Pool).
+  - [x] 003.4 Confirmar que **no existe** ningún atributo personalizado que otorgue roles y que el cliente del *pool* no puede escribir grupos.
+  - [~] 003.5 Correo por **SES** en *staging* (identidad verificada; en *sandbox* de SES solo a destinatarios verificados) (OP-16). — *Diferido por decisión del usuario: staging usa el remitente por defecto de Cognito; SES se aborda en TC-035.3 (E8).*
+  - [x] 003.6 `scripts/promote-admin.ts`: asignación de `ADMIN` **fuera de la aplicación**, con credenciales de operador; no se despliega con la app.
   - **Verificación:** un usuario de prueba se registra, confirma y queda en `USER`; su token incluye `cognito:groups`.
 
-- [ ] **TC-008 · Registro** — *Req: REQ-01.1–01.4 · Diseño: §16.1, §16.4*
-  - [ ] 008.1 `/registro` y `/confirmar-correo` con React Hook Form + Zod + shadcn/ui, textos en español, accesibles.
-  - [ ] 008.2 Reenvío de código, mensajes de error mapeados (código inválido/vencido, correo existente sin revelar datos).
-  - [ ] 008.3 Pruebas: validaciones (unitarias); e2e de registro con confirmación automatizada en *sandbox* (`AdminConfirmSignUp` solo en pruebas).
+- [x] **TC-008 · Registro** — *Req: REQ-01.1–01.4 · Diseño: §16.1, §16.4*
+  - [x] 008.1 `/registro` y `/confirmar-correo` con React Hook Form + Zod + shadcn/ui, textos en español, accesibles.
+  - [x] 008.2 Reenvío de código, mensajes de error mapeados (código inválido/vencido, correo existente sin revelar datos).
+  - [x] 008.3 Pruebas: validaciones (unitarias); e2e de registro con confirmación automatizada en *sandbox* (`AdminConfirmSignUp` solo en pruebas).
   - **Verificación:** CA-01 (parte registro).
 
-- [ ] **TC-009 · Login** — *Req: REQ-01.5, 01.6, 01.8 · Diseño: §16.2*
-  - [ ] 009.1 `/iniciar-sesion`, cierre de sesión, estado de sesión en la cabecera.
-  - [ ] 009.2 Lectura de sesión **en servidor** (`getCurrentUser`/`fetchAuthSession` con `runWithAmplifyServerContext`) y en cliente.
-  - [ ] 009.3 Renovación automática de tokens; si falla, redirigir al login.
-  - [ ] 009.4 `safeRedirectPath()` para el parámetro `next` (solo rutas internas relativas; **prueba de *open redirect***).
-  - [ ] 009.5 Manejo del caso "correo sin confirmar" (REQ-01.4).
+- [x] **TC-009 · Login** — *Req: REQ-01.5, 01.6, 01.8 · Diseño: §16.2*
+  - [x] 009.1 `/iniciar-sesion`, cierre de sesión, estado de sesión en la cabecera.
+  - [x] 009.2 Lectura de sesión **en servidor** (`getCurrentUser`/`fetchAuthSession` con `runWithAmplifyServerContext`) y en cliente.
+  - [x] 009.3 Renovación automática de tokens; si falla, redirigir al login.
+  - [x] 009.4 `safeRedirectPath()` para el parámetro `next` (solo rutas internas relativas; **prueba de *open redirect***).
+  - [x] 009.5 Manejo del caso "correo sin confirmar" (REQ-01.4).
   - **Verificación:** CA-01 completo; sesión visible en componentes de servidor y cliente.
 
-- [ ] **TC-010 · Recuperación de contraseña** — *Req: REQ-01.7*
-  - [ ] 010.1 `/recuperar-contrasena` y `/restablecer-contrasena` (código + nueva contraseña con la política vigente).
-  - [ ] 010.2 Respuesta uniforme que no revele si el correo existe.
+- [x] **TC-010 · Recuperación de contraseña** — *Req: REQ-01.7*
+  - [x] 010.1 `/recuperar-contrasena` y `/restablecer-contrasena` (código + nueva contraseña con la política vigente).
+  - [x] 010.2 Respuesta uniforme que no revele si el correo existe.
   - **Verificación:** recuperación completa en *staging*; el login funciona con la contraseña nueva.
 
-- [ ] **TC-013 · Rutas privadas** — *Req: REQ-01.9, 01.10, RNF-01 · Diseño: §16.2*
-  - [ ] 013.1 `src/middleware.ts` en **runtime edge** (Next 15.5.x) con `matcher` para `(dashboard)` y `admin`; redirección a `/iniciar-sesion?next=…`.
-  - [ ] 013.2 `requireUser()` y `requireAdmin()` en layouts, *Server Actions* y rutas `api/` (**el middleware no es la única barrera**).
-  - [ ] 013.3 Páginas marcador `/dashboard`, `/onboarding` (el perfil real llega en TC-011) y `/admin`.
-  - [ ] 013.4 Pruebas: sin sesión → redirige; `USER` en `/admin` → denegado; token manipulado/vencido → denegado; **CS-04 (parte frontend)**: no existe vía en la UI/API de Cognito para cambiar el propio grupo.
+- [x] **TC-013 · Rutas privadas** — *Req: REQ-01.9, 01.10, RNF-01 · Diseño: §16.2*
+  - [x] 013.1 `src/middleware.ts` en **runtime edge** (Next 15.5.x) con `matcher` para `(dashboard)` y `admin`; redirección a `/iniciar-sesion?next=…`.
+  - [x] 013.2 `requireUser()` y `requireAdmin()` en layouts, *Server Actions* y rutas `api/` (**el middleware no es la única barrera**).
+  - [x] 013.3 Páginas marcador `/dashboard`, `/onboarding` (el perfil real llega en TC-011) y `/admin`.
+  - [x] 013.4 Pruebas: sin sesión → redirige; `USER` en `/admin` → denegado; token manipulado/vencido → denegado; **CS-04 (parte frontend)**: no existe vía en la UI/API de Cognito para cambiar el propio grupo.
   - **Verificación:** CA-17.
 
-> **GATE G2 ✔** — Cognito registra, confirma, autentica y recupera · rutas privadas protegidas en middleware **y** servidor · pruebas de acceso en verde en *staging*.
+> **GATE G2 ✔** — Cognito registra, confirma, autentica y recupera · rutas privadas protegidas en middleware **y** servidor · pruebas de acceso en verde en *staging*. **Cerrado** (PR #7, build #16; prueba manual en staging OK: registro, login, logout, /admin denegado, recuperación).
 
 ---
 
